@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { Scanner } from './lib/scanner.js';
+import { DuplicateFinder } from './lib/duplicates.js'
 import { drawProgressBar, formatSize } from './lib/utilities.js';
 
 const program = new Command();
@@ -49,6 +50,39 @@ program
         });
 
         await scanner.scan(directory);
+    });
+
+program
+    .command("duplicates <directory>")
+    .description("Scan directory and show statistics for duplicates")
+    .action(async (directory) => {
+        const finder = new DuplicateFinder();
+
+        finder.on('search-start', (data) => {
+            console.log(`🔍 Searching for duplicates in: ${data.directory}`);
+        });
+
+        finder.on('error', (errorMessage) => {
+            console.error(errorMessage);
+            process.exit(1);
+        });
+
+        finder.on('file-processed', (data) => {
+            process.stdout.write(`\rCalculating hashes... ${drawProgressBar(data.current, data.total)} files`)
+        });
+
+        finder.on('duplicates-found', (data) => {
+            console.log(`\n\nFound ${data.duplicates.length} duplicate groups (${formatSize(data.wastedSpace)} wasted):\n`);
+            data.duplicates.forEach((group, index) => {
+                console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nGroup ${index + 1} (${group.paths.length} copies, ${formatSize(group.size)} each):`);
+                console.log(`  SHA-256: ${group.hash.substring(0, 12)}...`);
+                group.paths.forEach(p => console.log(`  📄 ${p}`));
+                console.log(`  Wasted space: ${formatSize(group.size * (group.paths.length - 1))}\n`);
+            });
+            console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n💾 Total wasted space: ${formatSize(data.wastedSpace)}`);
+        });
+
+        await finder.find(directory);
     });
 
 program.parse();

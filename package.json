@@ -20,5 +20,8 @@
 	"bugs": {
 		"url": "https://github.com/Mohara88s/file-organizer/issues"
 	},
-	"homepage": "https://github.com/Mohara88s/file-organizer#readme"
+	"homepage": "https://github.com/Mohara88s/file-organizer#readme",
+	"dependencies": {
+		"commander": "^15.0.0"
+	}
 }
