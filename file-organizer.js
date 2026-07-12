@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import { Scanner } from './lib/scanner.js';
 import { DuplicateFinder } from './lib/duplicates.js'
 import { Organizer } from './lib/organizer.js'
-
+import { Cleanup } from './lib/cleanup.js';
 import { drawProgressBar, formatSize, parseDays } from './lib/utilities.js';
 
 const program = new Command();
@@ -139,43 +139,47 @@ program
     .requiredOption('-t, --older-than <days>', 'Time threshold in days for files to be deleted', parseDays)
     .option('-c, --confirm', 'Сonfirm deletion')
     .action(async (directory, options) => {
-        console.log(directory, options)
         const cleanup = new Cleanup();
-
-        organizer.on('organize-start', (data) => {
-            console.log(`📦 Organizing: ${data.directory}\nTarget: ${data.targetDirectory}\n\nCreating folders...`);
+        cleanup.on('cleanup-start', (data) => {
+            console.log(`🧹 Cleanup: ${data.directory}\nLooking for files older than ${data.threshold} days...\n`);
         });
 
-        organizer.on('error', (errorMessage) => {
+        cleanup.on('error', (errorMessage) => {
             console.error(errorMessage);
             process.exit(1);
         });
 
-        organizer.on('folder-created', (data) => {
-            console.log(`  ✓ ${data.category}/`);
+        cleanup.on('file-found', (data) => {
+            process.stdout.write(`\r${drawProgressBar(data.current, data.total)} files`)
         });
 
-        organizer.on('copy-start', (data) => {
-            process.stdout.write(`\nCopying files... ${drawProgressBar(data.current, data.total)} files`)
+        cleanup.on('files-found', (data) => {
+            console.log(`\n\nFound ${data.filesToDelete.length} files to delete:\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+            data.filesToDelete.slice(0, 3).forEach(file => {
+                console.log(`${file.name}\n  Size: ${formatSize(file.size)}\n  Modified: ${file.daysOld} days ago (${file.creationDay})\n`);
+            });
+            if (data.filesToDelete.length > 3) console.log(`... (${data.filesToDelete.length - 3} more files)`);
+            console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nTotal: ${data.filesToDelete.length} files`);
         });
 
-        organizer.on('copy-complete', (data) => {
-            process.stdout.write(`\rCopying files... ${drawProgressBar(data.current, data.total)} files`)
-        });
+        // organizer.on('copy-start', (data) => {
+        //     process.stdout.write(`\nCopying files... ${drawProgressBar(data.current, data.total)} files`)
+        // });
 
-        organizer.on('copy-error', (errorMessage) => {
-            console.error(errorMessage);
-        });
 
-        organizer.on('organize-complete', (data) => {
-            console.log(`\n\n✅ Organization complete!\n\nSummary:`);
-            for (const [cat, count] of Object.entries(data.summary)) {
-                if (count > 0) console.log(`  ${cat.padEnd(10)}: ${count.toString().padStart(3)} files → ${data.targetDirectory}/${cat}/`);
-            }
-            console.log(`\nTotal copied: ${data.totalCopied} files (${formatSize(data.totalSize)})`);
-        });
+        // organizer.on('copy-error', (errorMessage) => {
+        //     console.error(errorMessage);
+        // });
 
-        await organizer.organize(directory, options.output);
+        // organizer.on('organize-complete', (data) => {
+        //     console.log(`\n\n✅ Organization complete!\n\nSummary:`);
+        //     for (const [cat, count] of Object.entries(data.summary)) {
+        //         if (count > 0) console.log(`  ${cat.padEnd(10)}: ${count.toString().padStart(3)} files → ${data.targetDirectory}/${cat}/`);
+        //     }
+        //     console.log(`\nTotal copied: ${data.totalCopied} files (${formatSize(data.totalSize)})`);
+        // });
+
+        await cleanup.cleanup(directory, options.olderThan, options.confirm);
     });
 
 
