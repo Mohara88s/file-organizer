@@ -159,25 +159,22 @@ program
                 console.log(`${file.name}\n  Size: ${formatSize(file.size)}\n  Modified: ${file.daysOld} days ago (${file.creationDay})\n`);
             });
             if (data.filesToDelete.length > 3) console.log(`... (${data.filesToDelete.length - 3} more files)`);
-            console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nTotal: ${data.filesToDelete.length} files`);
+            console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`)
+            if (!data.confirm) {
+                console.log(`Total: ${data.filesToDelete.length} files (${formatSize(data.totalSize)})`);
+                console.log('\n⚠️  DRY RUN MODE: No files were deleted.\nTo actually delete these files, run with --confirm flag')
+            } else {
+                console.log(`⚠️  DELETING ${data.filesToDelete.length} files (${formatSize(data.totalSize)}). This action cannot be undone!\n`);
+            }
         });
 
-        // organizer.on('copy-start', (data) => {
-        //     process.stdout.write(`\nCopying files... ${drawProgressBar(data.current, data.total)} files`)
-        // });
+        cleanup.on('file-deleted', (data) => {
+            process.stdout.write(`\rDeleting... ${drawProgressBar(data.current, data.total)} files`)
+        });
 
-
-        // organizer.on('copy-error', (errorMessage) => {
-        //     console.error(errorMessage);
-        // });
-
-        // organizer.on('organize-complete', (data) => {
-        //     console.log(`\n\n✅ Organization complete!\n\nSummary:`);
-        //     for (const [cat, count] of Object.entries(data.summary)) {
-        //         if (count > 0) console.log(`  ${cat.padEnd(10)}: ${count.toString().padStart(3)} files → ${data.targetDirectory}/${cat}/`);
-        //     }
-        //     console.log(`\nTotal copied: ${data.totalCopied} files (${formatSize(data.totalSize)})`);
-        // });
+        cleanup.on('cleanup-complete', (data) => {
+            console.log(`\n\n✅ Cleanup complete!\nDeleted: ${data.numDeleted} files (${formatSize(data.freed)} freed)`);
+        });
 
         await cleanup.cleanup(directory, options.olderThan, options.confirm);
     });
