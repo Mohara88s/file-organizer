@@ -3,7 +3,7 @@ import { Scanner } from './lib/scanner.js';
 import { DuplicateFinder } from './lib/duplicates.js'
 import { Organizer } from './lib/organizer.js'
 
-import { drawProgressBar, formatSize } from './lib/utilities.js';
+import { drawProgressBar, formatSize, parseDays } from './lib/utilities.js';
 
 const program = new Command();
 
@@ -91,11 +91,56 @@ program
 
 program
     .command("organize <directory>")
-    .description("Scan directory and show statistics for duplicates")
     .description('Organize files in a directory')
     .requiredOption('-o, --output <targetDirectory>', 'Path to the target directory where to save the result')
     .action(async (directory, options) => {
         const organizer = new Organizer();
+
+        organizer.on('organize-start', (data) => {
+            console.log(`📦 Organizing: ${data.directory}\nTarget: ${data.targetDirectory}\n\nCreating folders...`);
+        });
+
+        organizer.on('error', (errorMessage) => {
+            console.error(errorMessage);
+            process.exit(1);
+        });
+
+        organizer.on('folder-created', (data) => {
+            console.log(`  ✓ ${data.category}/`);
+        });
+
+        organizer.on('copy-start', (data) => {
+            process.stdout.write(`\nCopying files... ${drawProgressBar(data.current, data.total)} files`)
+        });
+
+        organizer.on('copy-complete', (data) => {
+            process.stdout.write(`\rCopying files... ${drawProgressBar(data.current, data.total)} files`)
+        });
+
+        organizer.on('copy-error', (errorMessage) => {
+            console.error(errorMessage);
+        });
+
+        organizer.on('organize-complete', (data) => {
+            console.log(`\n\n✅ Organization complete!\n\nSummary:`);
+            for (const [cat, count] of Object.entries(data.summary)) {
+                if (count > 0) console.log(`  ${cat.padEnd(10)}: ${count.toString().padStart(3)} files → ${data.targetDirectory}/${cat}/`);
+            }
+            console.log(`\nTotal copied: ${data.totalCopied} files (${formatSize(data.totalSize)})`);
+        });
+
+        await organizer.organize(directory, options.output);
+    });
+
+
+program
+    .command("cleanup <directory>")
+    .description('Delete files in a directory that are older than specified days')
+    .requiredOption('-t, --older-than <days>', 'Time threshold in days for files to be deleted', parseDays)
+    .option('-c, --confirm', 'Сonfirm deletion')
+    .action(async (directory, options) => {
+        console.log(directory, options)
+        const cleanup = new Cleanup();
 
         organizer.on('organize-start', (data) => {
             console.log(`📦 Organizing: ${data.directory}\nTarget: ${data.targetDirectory}\n\nCreating folders...`);
