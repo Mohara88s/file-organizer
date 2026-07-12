@@ -15,7 +15,7 @@ program
 
 program
     .command("scan <directory>")
-    .description("Scan directory and show statistics")
+    .description("Scan the directory and show statistics")
     .action(async (directory) => {
         const scanner = new Scanner();
 
@@ -57,7 +57,7 @@ program
 
 program
     .command("duplicates <directory>")
-    .description("Scan directory and show statistics for duplicates")
+    .description("Scan the directory and show statistics for duplicates")
     .action(async (directory) => {
         const finder = new DuplicateFinder();
 
@@ -91,7 +91,7 @@ program
 
 program
     .command("organize <directory>")
-    .description('Organize files in a directory')
+    .description('Organize files in a directory by copying them')
     .requiredOption('-o, --output <targetDirectory>', 'Path to the target directory where to save the result')
     .action(async (directory, options) => {
         const organizer = new Organizer();
